@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <title>矩阵输入器</title>
+  <style>
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+      background: #cfd2bb;
+      font-family: monospace;
+      gap: 20px;
+    }
+    #grid {
+      display: grid;
+      gap: 16px;
+    }
+    .cell {
+      width: 40px;
+      height: 40px;
+      border: 2px solid black;
+      background: white;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 18px;
+    }
+    .focused {
+      background: lightcoral;
+    }
+    #equals {
+      font-size: 64px;
+      font-weight: bold;
+    }
+    #result {
+      white-space: pre; /* 保持换行 */
+      font-size: 100px;
+    }
+
+    .with-border {
+      border:5px solid black;
+      padding: 10px;
+    }
+
+
+    /*功能介绍*/
+    #info-box {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        width: 250px;      /* 可调 */
+        max-height: 40%;   /* 不挡住主要界面 */
+        background: rgba(240, 240, 240, 0.9);
+        border-top-right-radius: 10px;
+        border: 1px solid #aaa;
+        padding: 10px;
+        font-size: 14px;
+        overflow-y: auto;  /* 如果内容超出，显示滚动条 */
+        box-shadow: 2px -2px 5px rgba(0,0,0,0.2);
+    }
+    #info-box h3 {
+        margin: 0 0 5px 0;
+        font-size: 16px;
+    }
+    #info-box ul {
+        margin: 0;
+        padding-left: 18px;
+    }
+
+  </style>
+</head>
+<body>
+  <div id="grid"></div>
+  <div id="equals">=</div>
+  <div id="result"></div>
+
+
+  <div id="info-box">
+  <h3>功能介绍</h3>
+  <ul>
+    <li>WASD 键：移动聚焦方格</li>
+    <li>数字键：在聚焦方格输入数字</li>
+    <li>Enter 键：计算矩阵行列式</li>
+    <li>Q键：锁定当前矩阵</li>
+    <li>E键：清除</li>
+
+    <!-- 以后你可以自己在这里添加更多功能 -->
+  </ul>
+  </div>
+
+  <script>
+    // grid[row][col] = string，默认空
+    let grid = [[""]];
+    let focusRow = 0, focusCol = 0;
+
+    let canGoOut = true;
+
+    function render() {
+      const gridEl = document.getElementById("grid");
+      gridEl.innerHTML = "";
+      gridEl.style.gridTemplateColumns = `repeat(${grid[0].length}, 40px)`;
+
+      grid.forEach((row, r) => {
+        row.forEach((cell, c) => {
+          const div = document.createElement("div");
+          div.className = "cell";
+          if (r === focusRow && c === focusCol) {
+            div.classList.add("focused");
+          }
+          div.textContent = cell;
+          gridEl.appendChild(div);
+        });
+      });
+    }
+
+    function moveOrAntimove(dr, dc) {
+        if(canGoOut){
+            move(dr, dc);
+        }else{
+            antimove(dr, dc);
+        }
+    }
+
+    function move(dr, dc) {
+      let newRow = focusRow + dr;
+      let newCol = focusCol + dc;
+
+      if (newRow < 0) {
+        grid.unshift(new Array(grid[0].length).fill(""));
+        newRow = 0;
+        focusRow++;
+      }
+
+      if (newRow >= grid.length) {
+        grid.push(new Array(grid[0].length).fill(""));
+      }
+
+      if (newCol < 0) {
+        grid.forEach(row => row.unshift(""));
+        newCol = 0;
+        focusCol++;
+      }
+
+      if (newCol >= grid[0].length) {
+        grid.forEach(row => row.push(""));
+      }
+
+      focusRow = newRow;
+      focusCol = newCol;
+      render();
+    }
+
+    function antimove(dr, dc){
+
+        let newRow = focusRow + dr;
+        let newCol = focusCol + dc;
+
+        let canMove = true;
+
+        if (newRow < 0 || newRow >= grid.length || newCol < 0 || newCol >= grid[0].length){
+            canMove = false;
+        }
+        
+        if(canMove){
+            move(dr, dc);
+        }
+
+    }
+
+    function showMatrix() {
+        const resultEl = document.getElementById("result");
+
+        // 把 grid 转换成数字矩阵（空格视为0）
+        let matrix = grid.map(row => row.map(val => val === "" ? 0 : parseFloat(val)));
+
+        // 判断是否为方阵
+        let n = matrix.length;
+        let m = matrix[0].length;
+        if (n !== m) {
+            resultEl.textContent = "不是方阵，无法计算行列式";
+            return;
+        }
+
+        // 计算行列式
+        let det = determinant(matrix);
+        resultEl.textContent = det;
+    }
+
+    // 行列式递归算法（Laplace展开）
+    function determinant(matrix) {
+        let n = matrix.length;
+
+        // base cases
+        if (n === 1) return matrix[0][0];
+        if (n === 2) return matrix[0][0]*matrix[1][1] - matrix[0][1]*matrix[1][0];
+
+        // n > 2
+        let det = 0;
+        for (let col = 0; col < n; col++) {
+            let subMatrix = matrix.slice(1).map(row => row.filter((_, j) => j !== col));
+            det += ((col % 2 === 0 ? 1 : -1) * matrix[0][col] * determinant(subMatrix));
+        }
+        return det;
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "w" || e.key === "W") moveOrAntimove(-1, 0);
+      if (e.key === "s" || e.key === "S") moveOrAntimove(1, 0);
+      if (e.key === "a" || e.key === "A") moveOrAntimove(0, -1);
+      if (e.key === "d" || e.key === "D") moveOrAntimove(0, 1);
+
+      if (/^[0-9]$/.test(e.key)) {
+        grid[focusRow][focusCol] += e.key;
+        render();
+      }
+
+      if (e.key === "Backspace") {
+        grid[focusRow][focusCol] = grid[focusRow][focusCol].slice(0, -1);
+        render();
+      }
+
+      if (e.key === "Enter") {
+        showMatrix();
+      }
+
+      if (e.key === "q" || e.key === "Q") {
+        if(canGoOut) {
+            canGoOut = false;
+        }else{
+            canGoOut = true;
+        }
+
+        const gridEl = document.getElementById("grid");
+        gridEl.classList.toggle("with-border");
+
+      }
+
+      if (e.key === "e" || e.key === "E") {
+        grid = [[""]];
+        focusRow = 0;
+        focusCol = 0;
+        
+        //冗余判断，如果当前矩阵已上锁并且具有withBorder类，则让该类与之脱钩
+        if(!canGoOut) {
+            const gridEl = document.getElementById("grid");
+            if (gridEl.classList.contains('with-border')){
+                gridEl.classList.toggle("with-border");
+                canGoOut = true;
+            }
+        }
+
+        render();
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>
